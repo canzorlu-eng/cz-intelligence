@@ -1,0 +1,83 @@
+# Single source of truth: entity types, relations and the semantic profile of each agent tool.
+entities: [Person, Organization, Account, Website, Document, Location, Event, Aircraft, Vessel]
+
+relations:
+  owns_account:    {from: [Person, Organization], to: [Account]}
+  works_for:       {from: [Person], to: [Organization]}
+  associated_with: {from: [Person, Organization], to: [Person, Organization]}
+  located_in:      {from: [Person, Organization, Event], to: [Location]}
+  mentioned_in:    {from: [Person, Organization, Location, Event, Aircraft, Vessel, Account], to: [Document, Website]}
+  participated_in: {from: [Person, Organization, Aircraft, Vessel], to: [Event]}
+  operates:        {from: [Person, Organization], to: [Aircraft, Vessel, Website]}
+  moves_with:      {from: [Aircraft, Vessel], to: [Aircraft, Vessel]}
+  published:       {from: [Account, Person, Organization, Website], to: [Document]}
+
+effects: [read_internal, query_external, probe_sites, process_biometric, store_biometric]
+
+# requires_prior: tool that must come earlier in the plan. preconditions: checked against system state at run time.
+tools:
+  graph_search:
+    description: Searches text in the entities and evidence of the case. Empty text returns everything.
+    args: {text: str}
+    effects: [read_internal]
+    data_class: case_data
+    risk: low
+    idempotent: true
+  social_search:
+    description: "Searches posts on open social networks and in the news. Keep it short: 1-3 words. Supports quotes, -exclude and OR. Do not put network names in the query; all networks are searched."
+    args: {query: str}
+    effects: [query_external]
+    data_class: public_content
+    risk: medium
+    idempotent: true
+  web_search:
+    description: Runs a general web search.
+    args: {query: str}
+    effects: [query_external]
+    data_class: public_content
+    risk: medium
+    idempotent: true
+  profile_search:
+    description: Searches open social profiles by name.
+    args: {name: str}
+    effects: [query_external]
+    data_class: personal_data
+    risk: medium
+    idempotent: true
+  username_scan:
+    description: Checks which sites have an account with a username. Sends requests to hundreds of sites.
+    args: {username: str}
+    effects: [query_external, probe_sites]
+    data_class: personal_data
+    risk: high
+    idempotent: true
+  tracking_snapshot:
+    description: Gives a current summary of tracked aircraft and ships. military_only limits it to military craft.
+    args: {military_only: bool}
+    effects: [read_internal]
+    data_class: public_telemetry
+    risk: low
+    idempotent: true
+  formation_analysis:
+    description: "Finds craft that move together. kind is air or sea."
+    args: {kind: [air, sea]}
+    effects: [read_internal]
+    data_class: public_telemetry
+    risk: low
+    idempotent: true
+    requires_prior: [tracking_snapshot]
+  index_site:
+    description: Crawls the images on a site and adds the faces to the local index.
+    args: {url: str}
+    effects: [query_external, store_biometric]
+    data_class: biometric
+    risk: high
+    idempotent: true
+  face_search:
+    description: Runs an earlier face search of the case (search_id) against the local index again.
+    args: {search_id: int}
+    effects: [process_biometric]
+    data_class: biometric
+    risk: high
+    idempotent: true
+    preconditions: [search_in_case]

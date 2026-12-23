@@ -1,0 +1,14 @@
+fastapi==0.168.4
+uvicorn[standard]
+python-multipart
+psycopg[binary,pool]==3.3.11
+pgvector==0.5.1
+httpx
+websockets
+openai==3.76.1
+insightface==2.2
+onnxruntime==1.32.0
+pillow
+pyyaml
+beautifulsoup4
+defusedxml
