@@ -1,0 +1,64 @@
+name: cz-intelligence
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: cz
+      POSTGRES_DB: cz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [db:/var/lib/postgresql]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U cz -d cz]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  searxng:
+    image: searxng/searxng@sha256:12a3ae4fb007c08a874606c05d9ba6d1a54e071c7dd1774c7929b3a4e53c8464
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?set SEARXNG_SECRET in .env}
+    volumes: [./searxng/settings.yml:/etc/searxng/settings.yml:ro]
+    healthcheck:
+      test: [CMD-SHELL, "wget -qO- http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 10s
+      retries: 12
+    restart: unless-stopped
+
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://cz:${POSTGRES_PASSWORD}@db:5432/cz
+      SEARXNG_URL: http://searxng:8080
+    ports: ["127.0.0.1:8088:8088"]
+    depends_on:
+      db: {condition: service_healthy}
+      searxng: {condition: service_started}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8088/api/health')"]
+      interval: 10s
+      start_period: 40s
+      retries: 12
+    restart: unless-stopped
+
+  test:
+    build: {context: ., target: test}
+    profiles: [test]
+    environment:
+      TEST_ADMIN_URL: postgresql://cz:${POSTGRES_PASSWORD}@db:5432/cz
+    depends_on:
+      db: {condition: service_healthy}
+
+  e2e:
+    image: mcr.microsoft.com/playwright/python:v1.56.0-noble
+    profiles: [test]
+    network_mode: host
+    working_dir: /e2e
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      BASE_URL: http://127.0.0.1:8088
+    volumes: [./e2e:/e2e]
+    command: sh -c "pip install -q --root-user-action=ignore playwright==1.56.0 && python smoke.py"
+
+volumes:
+  db:

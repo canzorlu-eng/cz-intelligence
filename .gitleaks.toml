@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Never published: ignored by git"
+paths = ['''(^|/)\.env$''', '''node_modules/''', '''(^|/)dist/''', '''e2e/output/''', '''(^|/)\.git/''']
